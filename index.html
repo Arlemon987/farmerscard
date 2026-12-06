@@ -7,12 +7,17 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, Arial, sans-serif; background: #101613; color: #e8f0e8; }
-  .wrap { max-width: 560px; margin: 0 auto; padding: 10px 12px 20px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 10px 12px 20px; }
   h1 { font-size: 17px; margin: 2px 0 8px; }
   .stats { font-size: 12px; color: #9fb3a0; margin: 0 0 10px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; padding: 10px 4px; font-size: 14px; background: #26332a; color: #cfe0cf; }
+  .tabs button.active { background: #2e7d32; color: #fff; }
   .row { display: flex; gap: 8px; }
-  input { flex: 1; min-width: 0; padding: 13px 12px; font-size: 17px; border-radius: 10px; border: 1px solid #3a4a3d; background: #1a231d; color: #fff; }
-  button { padding: 13px 16px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; background: #2e7d32; color: #fff; cursor: pointer; }
+  input, select { padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #3a4a3d; background: #1a231d; color: #fff; }
+  input { flex: 1; min-width: 0; }
+  select { width: 100%; margin-bottom: 8px; }
+  button { padding: 12px 14px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; background: #2e7d32; color: #fff; cursor: pointer; }
   button.secondary { background: #26332a; }
   #result { margin-top: 12px; }
   .card { background: #1a231d; border: 1px solid #3a4a3d; border-top: 5px solid #f9a825; border-radius: 14px; padding: 14px; }
@@ -32,74 +37,195 @@
   .msg { padding: 14px; text-align: center; color: #c9d6c9; }
   .err { color: #ffb3b3; }
   .note { font-size: 12px; color: #9fb3a0; margin-top: 14px; text-align: center; }
+  .rec { background: #1a231d; border: 1px solid #3a4a3d; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+  .rec b { font-size: 16px; }
+  .rec .sub { font-size: 13px; color: #9fb3a0; margin-top: 2px; }
+  .rec .st { font-weight: 800; font-size: 13px; }
+  .rec .st.credited { color: #7ddb8a; }
+  .rec .st.not { color: #ffb3b3; }
+  .pager { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .pager span { font-size: 13px; color: #9fb3a0; }
+  .vrow { background: #1a231d; border: 1px solid #3a4a3d; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+  .vrow b { font-size: 16px; }
+  .vrow .sub { font-size: 13px; color: #9fb3a0; margin-top: 2px; }
+  /* Red pop-up for NOT CREDITED */
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
+  .modal.open { display: flex; }
+  .modal-box { background: #b71c1c; color: #fff; border-radius: 16px; padding: 22px 18px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+  .modal-box h2 { margin: 0; font-size: 30px; }
+  .modal-box .mname { font-size: 20px; font-weight: 800; margin-top: 10px; }
+  .modal-box .mdetail { font-size: 15px; margin-top: 6px; line-height: 1.5; }
+  .modal-box button { background: #fff; color: #b71c1c; margin-top: 16px; width: 100%; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Farmer's Card Management System</h1>
   <p class="stats" id="stats">Loading totals...</p>
-  <div class="row">
-    <input id="q" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter NID or mobile number" autofocus>
-    <button id="clearBtn" class="secondary" type="button">Clear</button>
-    <button id="searchBtn" type="button">Search</button>
+  <div class="tabs">
+    <button type="button" data-tab="lookup" class="active">Lookup</button>
+    <button type="button" data-tab="records">Records</button>
+    <button type="button" data-tab="villages">Villages</button>
   </div>
-  <div id="result"></div>
-  <p class="note">JBPLC, Setabganj Branch</p>
+
+  <div id="tab-lookup">
+    <div class="row">
+      <input id="q" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter NID or mobile number" autofocus>
+      <button id="clearBtn" class="secondary" type="button">Clear</button>
+      <button id="searchBtn" type="button">Search</button>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <div id="tab-records" style="display:none">
+    <input id="recQ" type="text" placeholder="Search by name, NID or mobile" style="width:100%;margin-bottom:8px">
+    <div class="row">
+      <select id="recVillage" style="flex:1"><option value="">All villages</option></select>
+      <select id="recStatus" style="flex:1"><option value="">All status</option><option>CREDITED</option><option>NOT CREDITED</option></select>
+    </div>
+    <div id="recList"></div>
+    <div class="pager"><button id="prevBtn" class="secondary" type="button">Prev</button><span id="recPage"></span><button id="nextBtn" class="secondary" type="button">Next</button></div>
+  </div>
+
+  <div id="tab-villages" style="display:none">
+    <div id="vilList"></div>
+  </div>
+
+  <p class="note">Developed By Md. Asiqur Rahman</p>
 </div>
+
+<!-- Red pop-up: NOT CREDITED -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h2>NOT CREDITED</h2>
+    <div class="mname" id="modalName"></div>
+    <div class="mdetail" id="modalDetail"></div>
+    <button type="button" id="modalClose">Close</button>
+  </div>
+</div>
+
 <script>
-/* >>> STEP 9: paste your Apps Script Web app URL here, between the quotes. <<< */
+/* >>> Paste your Apps Script Web app URL here, between the quotes. <<< */
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwd6qE7F8ptiqJqgiwIcWrG05Gq2vM6i1IYylc0muh5EczzJRaz8Cpc5xP11ob7aduO/exec';
 
 const qInput = document.getElementById('q');
 const resultEl = document.getElementById('result');
 const statsEl = document.getElementById('stats');
+const modal = document.getElementById('modal');
+let villageList = [];
+let recPage = 1, recTotalPages = 1;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function apiUrl(params) { return WEB_APP_URL + '?' + new URLSearchParams(params).toString(); }
+function connected() { return WEB_APP_URL && WEB_APP_URL.indexOf('http') === 0; }
+
+function showNotCreditedPopup(rec) {
+  document.getElementById('modalName').textContent = rec.account_title || '';
+  document.getElementById('modalDetail').textContent =
+    'File No ' + rec.file_no + ' \u00b7 ' + rec.village + '\nNID ' + rec.legal_id + ' \u00b7 ' + rec.phone;
+  modal.classList.add('open');
+}
+document.getElementById('modalClose').addEventListener('click', () => modal.classList.remove('open'));
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+function resultCard(d) {
+  const credited = d.status === 'CREDITED';
+  return '<div class="card' + (credited ? ' credited' : '') + '">' +
+    '<div class="file"><small>FILE NO</small>' + esc(d.file_no) + '</div>' +
+    '<div class="name">' + esc(d.account_title) + '</div>' +
+    '<div class="village">' + esc(d.village) + '</div>' +
+    '<div style="text-align:center"><span class="badge">' + esc(d.status) + '</span></div>' +
+    '<div class="grid">' +
+      '<div class="field"><label>NID</label><b>' + esc(d.legal_id) + '</b><br><button type="button" data-copy="' + esc(d.legal_id) + '">Copy</button></div>' +
+      '<div class="field"><label>Phone</label><b><a href="tel:' + esc(d.phone) + '">' + esc(d.phone) + '</a></b><br><button type="button" data-copy="' + esc(d.phone) + '">Copy</button></div>' +
+      '<div class="field"><label>Father\'s / Spouse Name</label><b style="font-family:inherit">' + esc(d.father_spouse_name) + '</b></div>' +
+      '<div class="field"><label>Mother\'s Name</label><b style="font-family:inherit">' + esc(d.mother_name) + '</b></div>' +
+    '</div></div>';
+}
 
 async function loadStats() {
-  if (!WEB_APP_URL || WEB_APP_URL.indexOf('http') !== 0) { statsEl.textContent = ''; return; }
+  if (!connected()) { statsEl.textContent = 'Not connected yet. Paste the Web app URL into the HTML file.'; return; }
   try {
-    const r = await fetch(WEB_APP_URL + '?action=stats');
-    const d = await r.json();
-    if (d.ok) statsEl.textContent = d.total + ' farmers \u00b7 ' + d.credited + ' credited \u00b7 ' + d.not_credited + ' not credited \u00b7 ' + d.villages + ' villages';
+    const d = await (await fetch(apiUrl({ action: 'stats' }))).json();
+    if (!d.ok) return;
+    statsEl.textContent = d.total + ' farmers \u00b7 ' + d.credited + ' credited \u00b7 ' + d.not_credited + ' not credited \u00b7 ' + d.villages + ' villages';
+    villageList = d.village_list || [];
+    const sel = document.getElementById('recVillage');
+    sel.innerHTML = '<option value="">All villages</option>' + villageList.map(v => '<option>' + esc(v.village) + '</option>').join('');
+    document.getElementById('vilList').innerHTML = villageList.map(v =>
+      '<div class="vrow" data-village="' + esc(v.village) + '"><b>' + esc(v.village) + '</b>' +
+      '<div class="sub">' + v.total + ' farmers \u00b7 ' + v.credited + ' credited \u00b7 ' + v.not_credited + ' not credited \u00b7 Next File No ' + v.next_file_no + '</div></div>'
+    ).join('');
   } catch (e) { statsEl.textContent = ''; }
 }
 
 async function search() {
   const q = qInput.value.trim();
   if (!q) { resultEl.innerHTML = '<div class="msg">Enter an NID or mobile number to search.</div>'; return; }
-  if (!WEB_APP_URL || WEB_APP_URL.indexOf('http') !== 0) {
-    resultEl.innerHTML = '<div class="msg err">This page is not connected yet. Paste the Web app URL into the HTML file where it says WEB_APP_URL.</div>';
-    return;
-  }
+  if (!connected()) { resultEl.innerHTML = '<div class="msg err">This page is not connected yet. Paste the Web app URL into the HTML file where it says WEB_APP_URL.</div>'; return; }
   resultEl.innerHTML = '<div class="msg">Searching...</div>';
   try {
-    const r = await fetch(WEB_APP_URL + '?q=' + encodeURIComponent(q));
-    const d = await r.json();
+    const d = await (await fetch(apiUrl({ q: q }))).json();
     if (!d.ok) { resultEl.innerHTML = '<div class="msg err">' + esc(d.error || 'Search failed.') + '</div>'; return; }
     if (!d.found) { resultEl.innerHTML = '<div class="msg"><b>Not Found</b><br>No farmer with that NID or mobile number.</div>'; return; }
-    const credited = d.status === 'CREDITED';
-    resultEl.innerHTML =
-      '<div class="card' + (credited ? ' credited' : '') + '">' +
-        '<div class="file"><small>FILE NO</small>' + esc(d.file_no) + '</div>' +
-        '<div class="name">' + esc(d.account_title) + '</div>' +
-        '<div class="village">' + esc(d.village) + '</div>' +
-        '<div style="text-align:center"><span class="badge">' + esc(d.status) + '</span></div>' +
-        '<div class="grid">' +
-          '<div class="field"><label>NID</label><b>' + esc(d.legal_id) + '</b><br><button type="button" data-copy="' + esc(d.legal_id) + '">Copy</button></div>' +
-          '<div class="field"><label>Phone</label><b><a href="tel:' + esc(d.phone) + '">' + esc(d.phone) + '</a></b><br><button type="button" data-copy="' + esc(d.phone) + '">Copy</button></div>' +
-          '<div class="field"><label>Father\'s / Spouse Name</label><b style="font-family:inherit">' + esc(d.father_spouse_name) + '</b></div>' +
-          '<div class="field"><label>Mother\'s Name</label><b style="font-family:inherit">' + esc(d.mother_name) + '</b></div>' +
-        '</div>' +
-      '</div>';
+    resultEl.innerHTML = resultCard(d);
+    if (d.status === 'NOT CREDITED') showNotCreditedPopup(d);
   } catch (e) {
     resultEl.innerHTML = '<div class="msg err">Could not reach the Google Sheet. Check your connection and try again.</div>';
   }
 }
 
+async function loadRecords() {
+  if (!connected()) { document.getElementById('recList').innerHTML = '<div class="msg err">Not connected yet. Paste the Web app URL into the HTML file.</div>'; return; }
+  const listEl = document.getElementById('recList');
+  listEl.innerHTML = '<div class="msg">Loading...</div>';
+  try {
+    const d = await (await fetch(apiUrl({
+      action: 'list', page: recPage,
+      village: document.getElementById('recVillage').value,
+      status: document.getElementById('recStatus').value,
+      q: document.getElementById('recQ').value.trim()
+    }))).json();
+    if (!d.ok) { listEl.innerHTML = '<div class="msg err">Could not load records.</div>'; return; }
+    recTotalPages = d.total_pages; recPage = d.page;
+    document.getElementById('recPage').textContent = 'Page ' + d.page + ' of ' + d.total_pages + ' \u00b7 ' + d.total + ' records';
+    listEl.innerHTML = d.records.map(r =>
+      '<div class="rec" data-nid="' + esc(r.legal_id) + '"><b>File ' + esc(r.file_no) + ' \u00b7 ' + esc(r.account_title) + '</b>' +
+      '<div class="sub">' + esc(r.village) + ' \u00b7 ' + esc(r.phone) + ' \u00b7 NID ' + esc(r.legal_id) + '</div>' +
+      '<div class="st ' + (r.status === 'CREDITED' ? 'credited' : 'not') + '">' + esc(r.status) + '</div></div>'
+    ).join('') || '<div class="msg">No records match.</div>';
+  } catch (e) { listEl.innerHTML = '<div class="msg err">Could not reach the Google Sheet.</div>'; }
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.getElementById('tab-lookup').style.display = name === 'lookup' ? '' : 'none';
+  document.getElementById('tab-records').style.display = name === 'records' ? '' : 'none';
+  document.getElementById('tab-villages').style.display = name === 'villages' ? '' : 'none';
+  if (name === 'records') loadRecords();
+  if (name === 'villages') loadStats();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.getElementById('searchBtn').addEventListener('click', search);
 document.getElementById('clearBtn').addEventListener('click', () => { qInput.value = ''; resultEl.innerHTML = ''; qInput.focus(); });
 qInput.addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+document.getElementById('recQ').addEventListener('input', () => { recPage = 1; loadRecords(); });
+document.getElementById('recVillage').addEventListener('change', () => { recPage = 1; loadRecords(); });
+document.getElementById('recStatus').addEventListener('change', () => { recPage = 1; loadRecords(); });
+document.getElementById('prevBtn').addEventListener('click', () => { if (recPage > 1) { recPage--; loadRecords(); } });
+document.getElementById('nextBtn').addEventListener('click', () => { if (recPage < recTotalPages) { recPage++; loadRecords(); } });
+document.getElementById('vilList').addEventListener('click', e => {
+  const row = e.target.closest('[data-village]');
+  if (!row) return;
+  document.getElementById('recVillage').value = row.dataset.village;
+  recPage = 1; showTab('records');
+});
+document.getElementById('recList').addEventListener('click', async e => {
+  const row = e.target.closest('[data-nid]');
+  if (!row || !connected()) return;
+  const d = await (await fetch(apiUrl({ q: row.dataset.nid }))).json();
+  if (d.found) { showTab('lookup'); qInput.value = d.legal_id; resultEl.innerHTML = resultCard(d); if (d.status === 'NOT CREDITED') showNotCreditedPopup(d); }
+});
 resultEl.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
   if (!b) return;
